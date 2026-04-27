@@ -66,6 +66,11 @@ Loader {
     Item {
       id: lockContainer
 
+      // Exposed for IPC consumers (lockScreen.restartAuth) so callers can
+      // reach LockContext through PanelService.lockScreen.item.context
+      // without poking at internal ids.
+      readonly property alias context: lockContext
+
       LockContext {
         id: lockContext
         onUnlocked: {

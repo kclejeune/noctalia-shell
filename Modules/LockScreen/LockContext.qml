@@ -111,6 +111,25 @@ Scope {
     pam.start();
   }
 
+  // Abort any in-flight PAM auth and start a fresh one. Useful when the
+  // backing auth device (e.g. a USB fingerprint reader) re-enumerates and
+  // invalidates the current Verify session — the most common case being
+  // resume from suspend, which leaves pam_fprintd holding a stale handle.
+  function restartAuth() {
+    if (!pamReady) {
+      Logger.w("LockContext", "PAM not ready yet, ignoring restartAuth");
+      return;
+    }
+    Logger.i("LockContext", "Restarting PAM authentication");
+    pam.abort();
+    currentText = "";
+    waitingForPassword = false;
+    unlockInProgress = false;
+    showFailure = false;
+    showInfo = false;
+    pam.start();
+  }
+
   Process {
     id: occupyFingerprintSensorProc
     command: ["fprintd-verify"]

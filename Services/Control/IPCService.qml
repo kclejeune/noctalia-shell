@@ -415,6 +415,19 @@ Singleton {
         CompositorService.lock();
       }
     }
+
+    // Abort any in-flight PAM auth and restart it on the active lock
+    // surface. Intended for callers that observe a state change which
+    // invalidates the current auth attempt — e.g. a system-level
+    // post-resume hook reacting to fingerprint readers re-enumerating
+    // across suspend.
+    function restartAuth() {
+      const ls = PanelService.lockScreen;
+      if (!ls || !ls.active || !ls.item || !ls.item.context) {
+        return;
+      }
+      ls.item.context.restartAuth();
+    }
   }
 
   IpcHandler {
