@@ -487,18 +487,27 @@ Singleton {
     }
   }
 
-  // Poll Bluetooth power state with bluetoothctl to handle a Quickshell bug on resume after suspend
+  // Poll Bluetooth power state to handle a Quickshell bug on resume after suspend.
+  // Why `sh -c "echo show | bluetoothctl"` instead of `bluetoothctl show`: bluez 5.86+
+  // bluetoothctl behaves like an interactive shell and produces NO stdout when invoked
+  // without a TTY (e.g. via Quickshell.Io.Process). Piping `show` through stdin makes
+  // it behave like a one-shot command and emit the expected `Powered:` line.
+  // Why guard the parse: if we still get empty output (bluetoothd unreachable, etc.)
+  // the regex won't match — we MUST NOT default `powered` to false and write it back,
+  // because `adapter.enabled = false` calls bluez Adapter1.Powered=false and actively
+  // turns the radio off. Bail out instead of forcing a state we don't actually know.
   Process {
     id: ctlPollProcess
-    command: ["bluetoothctl", "show"]
+    command: ["sh", "-c", "echo show | bluetoothctl"]
     running: false
     stdout: StdioCollector {
       onStreamFinished: {
-        var powered = false;
         var mp = text.match(/\bPowered:\s*(yes|no)\b/i);
-        if (mp) {
-          powered = mp[1].toLowerCase() === 'yes';
+        if (!mp) {
+          Logger.d("Bluetooth", "Skipping power-state sync: could not parse bluetoothctl output");
+          return;
         }
+        var powered = mp[1].toLowerCase() === 'yes';
         if (adapter.enabled !== powered) {
           adapter.enabled = powered;
         }
